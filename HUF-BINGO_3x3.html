@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HUF-BINGO</title>
+  <style>
+    /* ==========================================================================
+       Design Tokens & Basis-Styling (Blau & Weiß)
+       ========================================================================== */
+    :root {
+      --blue-deep: #003B8E;
+      --blue-royal: #00449E;
+      --blue-primary: #0052B4;
+      --blue-bright: #1E73E8;
+      --blue-ice: #EEF4FC;
+      --blue-border: #C5D9F2;
+      --silver: #94A3B8;
+      --white: #FFFFFF;
+      --gold-ring: #FFD166;
+      --gold-glow: rgba(255, 209, 102, 0.55);
+      --sky-ring: #60A5FA;
+      --shadow-card: 0 12px 32px rgba(0, 59, 142, 0.12), 0 2px 6px rgba(0, 59, 142, 0.06);
+      --shadow-tile: 0 3px 8px rgba(0, 59, 142, 0.08);
+      --shadow-tile-active: 0 6px 14px rgba(0, 68, 158, 0.28);
+      --radius-card: 24px;
+      --radius-tile: 16px;
+      --radius-btn: 14px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(30, 115, 232, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 85% 90%, rgba(0, 59, 142, 0.12) 0%, transparent 45%),
+        linear-gradient(180deg, #F5F9FF 0%, var(--blue-ice) 100%);
+      color: var(--blue-deep);
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px 12px 32px;
+    }
+
+    /* Konfetti-Canvas im Vordergrund, blockiert keine Klicks */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Hauptcontainer – mobil-optimiert auf max. 460px */
+    .app-container {
+      width: 100%;
+      max-width: 460px;
+      background: var(--white);
+      border-radius: var(--radius-card);
+      border: 1px solid rgba(0, 82, 180, 0.14);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ==========================================================================
+       Header
+       ========================================================================== */
+    .header {
+      background: linear-gradient(135deg, var(--blue-deep) 0%, var(--blue-primary) 55%, var(--blue-bright) 100%);
+      color: var(--white);
+      padding: 20px 18px 18px;
+      text-align: center;
+      position: relative;
+    }
+
+    .header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 55%);
+      pointer-events: none;
+    }
+
+    .title {
+      font-size: clamp(1.75rem, 6vw, 2.25rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+      text-shadow: 0 2px 10px rgba(0, 27, 71, 0.28);
+      position: relative;
+      z-index: 1;
+    }
+
+    .subtitle {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: rgba(255, 255, 255, 0.88);
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Statuszeile mit Treffer-Zähler & Bingo-Badge */
+    .status-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .counter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .bingo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--gold-ring);
+      color: var(--blue-deep);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+
+    .bingo-badge.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Fortschrittsbalken unter dem Header */
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(0, 59, 142, 0.12);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue-primary), var(--sky-ring));
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ==========================================================================
+       Hauptbereich & Bingo-Banner
+       ========================================================================== */
+    .main-content {
+      padding: 16px 14px 18px;
+    }
+
+    .bingo-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #EEF4FC 0%, #DCEBFE 100%);
+      border: 2px solid var(--gold-ring);
+      color: var(--blue-deep);
+      font-weight: 900;
+      font-size: 0.98rem;
+      letter-spacing: 0.04em;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 59, 142, 0.1);
+      animation: bannerPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .bingo-banner.visible {
+      display: flex;
+    }
+
+    @keyframes bannerPop {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* ==========================================================================
+       3x3 Bingo-Raster
+       ========================================================================== */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      border-radius: var(--radius-tile);
+      border: 2px solid var(--blue-border);
+      background: var(--white);
+      color: var(--blue-deep);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: clamp(0.68rem, 2.85vw, 0.85rem);
+      line-height: 1.18;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: var(--shadow-tile);
+      transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.2s ease;
+      overflow: hidden;
+      hyphens: auto;
+      -webkit-hyphens: auto;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .tile:focus-visible {
+      outline: 3px solid var(--sky-ring);
+      outline-offset: 2px;
+    }
+
+    .tile:active:not(.tile-joker) {
+      transform: scale(0.95);
+    }
+
+    .tile-text {
+      display: block;
+      width: 100%;
+      padding: 0 2px;
+    }
+
+    /* Haken-Badge oben rechts für markierte Felder */
+    .check-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.4);
+      transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+
+    .check-badge svg {
+      width: 11px;
+      height: 11px;
+      stroke: var(--white);
+      stroke-width: 3;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Markierter Zustand */
+    .tile.marked {
+      background: linear-gradient(145deg, var(--blue-primary) 0%, var(--blue-royal) 100%);
+      border-color: var(--blue-deep);
+      color: var(--white);
+      box-shadow: var(--shadow-tile-active);
+    }
+
+    .tile.marked .check-badge {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .tile.pop {
+      animation: tilePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes tilePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    /* Freifeld / Joker in der Mitte */
+    .tile-joker {
+      background: linear-gradient(145deg, var(--blue-bright) 0%, var(--blue-deep) 100%);
+      border-color: var(--blue-deep);
+      color: var(--white);
+      cursor: default;
+      box-shadow: var(--shadow-tile-active);
+    }
+
+    .joker-star {
+      width: clamp(22px, 6.5vw, 28px);
+      height: clamp(22px, 6.5vw, 28px);
+      fill: var(--gold-ring);
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.25));
+      margin-bottom: 3px;
+    }
+
+    .joker-label {
+      font-size: clamp(0.65rem, 2.5vw, 0.78rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+    }
+
+    .joker-sub {
+      font-size: clamp(0.58rem, 2.1vw, 0.68rem);
+      font-weight: 600;
+      opacity: 0.88;
+      margin-top: 1px;
+    }
+
+    /* Hervorhebung für Felder in einer fertigen Bingo-Linie */
+    .tile.in-bingo {
+      border-color: var(--gold-ring);
+      box-shadow:
+        0 0 0 2px var(--white),
+        0 0 0 4.5px var(--gold-ring),
+        0 0 16px var(--gold-glow);
+      z-index: 2;
+    }
+
+    /* ==========================================================================
+       Action Bar (Buttons)
+       ========================================================================== */
+    .actions {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: var(--radius-btn);
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue-primary) 0%, var(--blue-bright) 100%);
+      color: var(--white);
+      border: 1px solid var(--blue-deep);
+      box-shadow: 0 6px 16px rgba(0, 82, 180, 0.24);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 8px 20px rgba(0, 82, 180, 0.32);
+    }
+
+    .btn-secondary {
+      background: var(--white);
+      color: var(--blue-primary);
+      border: 2px solid var(--blue-border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--blue-ice);
+      border-color: var(--blue-primary);
+    }
+
+    .btn-secondary.confirming {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #EF4444;
+    }
+
+    /* Inline-Bestätigungszeile für Reset */
+    .reset-confirm-row {
+      display: none;
+      gap: 8px;
+    }
+
+    .reset-confirm-row.visible {
+      display: flex;
+    }
+
+    .btn-danger {
+      background: #DC2626;
+      color: var(--white);
+      border: 1px solid #991B1B;
+      flex: 1;
+    }
+
+    .btn-cancel {
+      background: var(--blue-ice);
+      color: var(--blue-deep);
+      border: 1px solid var(--blue-border);
+      flex: 1;
+    }
+
+    /* Toast-Benachrichtigung */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translate(-50%, 16px);
+      background: var(--blue-deep);
+      color: var(--white);
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0, 27, 71, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 60;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Fallback-Modal zum manuellen Kopieren in Webviews */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 27, 71, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--white);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 20px 44px rgba(0, 27, 71, 0.32);
+      border: 1px solid var(--blue-border);
+    }
+
+    .modal h2 {
+      font-size: 1.05rem;
+      color: var(--blue-deep);
+      margin-bottom: 6px;
+    }
+
+    .modal p {
+      font-size: 0.84rem;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    .modal textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--blue-border);
+      font-family: inherit;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: var(--blue-deep);
+      background: var(--blue-ice);
+      resize: none;
+      margin-bottom: 12px;
+    }
+
+    /* Fußzeile */
+    .footer-note {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--silver);
+    }
+
+    /* Sehr schmale Bildschirme (ab ~340px) */
+    @media (max-width: 360px) {
+      .main-content { padding: 12px 10px 16px; }
+      .grid { gap: 7px; }
+      .tile { padding: 6px 4px; border-radius: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Konfetti-Canvas für neue Bingo-Linien -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <main class="app-container" role="main">
+    <!-- Header -->
+    <header class="header">
+      <h1 class="title">HUF-BINGO</h1>
+      <p class="subtitle">3×3 Karte · Gleiche Anordnung für alle</p>
+
+      <div class="status-row">
+        <div class="counter-pill" id="hit-counter" aria-live="polite">
+          0 / 8 Treffer
+        </div>
+        <div class="bingo-badge" id="bingo-badge" aria-live="polite">
+          <span id="bingo-badge-text">1 BINGO</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Fortschrittsbalken -->
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Spielfeld & Aktionen -->
+    <section class="main-content">
+      <!-- Feier-Banner bei >= 1 Bingo -->
+      <div class="bingo-banner" id="bingo-banner" role="status" aria-live="polite">
+        <span id="bingo-banner-text">BINGO!</span>
+      </div>
+
+      <!-- 3×3 Bingo-Raster (wird per JS in fester Reihenfolge befüllt) -->
+      <div class="grid" id="bingo-grid" role="grid" aria-label="HUF-BINGO 3x3 Karte"></div>
+
+      <!-- Buttons -->
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-copy">
+          <!-- Copy/Share Inline-SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Für WhatsApp kopieren</span>
+        </button>
+
+        <!-- Primärer Reset-Button -->
+        <button type="button" class="btn btn-secondary" id="btn-reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>Zurücksetzen</span>
+        </button>
+
+        <!-- Zweistufige Inline-Bestätigung (kein alert/confirm) -->
+        <div class="reset-confirm-row" id="reset-confirm-row">
+          <button type="button" class="btn btn-danger" id="btn-reset-yes">Wirklich löschen?</button>
+          <button type="button" class="btn btn-cancel" id="btn-reset-no">Abbrechen</button>
+        </div>
+      </div>
+
+      <p class="footer-note">Fortschritt wird automatisch auf diesem Gerät gespeichert.</p>
+    </section>
+  </main>
+
+  <!-- Toast-Bestätigung -->
+  <div class="toast" id="toast" role="status" aria-live="polite">Für WhatsApp kopiert!</div>
+
+  <!-- Fallback-Modal falls automatisches Kopieren blockiert ist -->
+  <div class="modal-backdrop" id="copy-modal" role="dialog" aria-modal="true" aria-labelledby="copy-modal-title">
+    <div class="modal">
+      <h2 id="copy-modal-title">Text für WhatsApp kopieren</h2>
+      <p>Dein Browser blockiert das direkte Kopieren. Markiere den Text unten und kopiere ihn manuell:</p>
+      <textarea id="copy-fallback-text" readonly></textarea>
+      <button type="button" class="btn btn-primary" id="btn-modal-close">Schließen</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ==========================================================================
+         Konfiguration: Feste 3×3-Anordnung für alle Spieler
+         ========================================================================== */
+      const STORAGE_KEY = "huf_bingo_state_v1";
+      const CENTER_INDEX = 4;
+
+      const CELLS = [
+        { text: "Huf schreit", isJoker: false },
+        { text: "Huf ist beleidigt", isJoker: false },
+        { text: "Huf redet über Malle", isJoker: false },
+        { text: "Huf redet über seinen Trauzeugen", isJoker: false },
+        { text: "FREIFELD", sub: "Joker", isJoker: true },
+        { text: "Huf bestellt ekeligen Schnaps", isJoker: false },
+        { text: "Huf beleidigt ohne Grund", isJoker: false },
+        { text: "Huf kotzt in den Block", isJoker: false },
+        { text: "Huf wird unnormal anhänglich", isJoker: false }
+      ];
+
+      // Alle 8 möglichen Gewinnlinien (3 Reihen, 3 Spalten, 2 Diagonalen)
+      const WIN_LINES = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8], // Reihen
+        [0, 3, 6], [1, 4, 7], [2, 5, 8], // Spalten
+        [0, 4, 8], [2, 4, 6]             // Diagonalen
+      ];
+
+      // DOM-Elemente
+      const gridEl = document.getElementById("bingo-grid");
+      const hitCounterEl = document.getElementById("hit-counter");
+      const bingoBadgeEl = document.getElementById("bingo-badge");
+      const bingoBadgeTextEl = document.getElementById("bingo-badge-text");
+      const bingoBannerEl = document.getElementById("bingo-banner");
+      const bingoBannerTextEl = document.getElementById("bingo-banner-text");
+      const progressFillEl = document.getElementById("progress-fill");
+      const btnCopy = document.getElementById("btn-copy");
+      const btnReset = document.getElementById("btn-reset");
+      const resetConfirmRow = document.getElementById("reset-confirm-row");
+      const btnResetYes = document.getElementById("btn-reset-yes");
+      const btnResetNo = document.getElementById("btn-reset-no");
+      const toastEl = document.getElementById("toast");
+      const copyModalEl = document.getElementById("copy-modal");
+      const copyFallbackTextEl = document.getElementById("copy-fallback-text");
+      const btnModalClose = document.getElementById("btn-modal-close");
+
+      // Spielzustand: Array aus 9 Booleans (Index 4 ist immer true)
+      let state = loadState();
+      let lastBingoCount = countWinningLines(state).lines.length;
+      let toastTimer = null;
+      let resetTimer = null;
+      const tileButtons = [];
+
+      /* ==========================================================================
+         Persistenz (localStorage sicher mit try/catch)
+         ========================================================================== */
+      function createDefaultState() {
+        return CELLS.map((_, i) => i === CENTER_INDEX);
+      }
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed) || parsed.length !== 9) {
+            return createDefaultState();
+          }
+          const normalized = parsed.map((v) => Boolean(v));
+          normalized[CENTER_INDEX] = true; // Joker ist immer aktiv
+          return normalized;
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignorieren, falls Speicher im Webview/Privatmodus gesperrt ist
+        }
+      }
+
+      /* ==========================================================================
+         Spiellogik & Bingo-Erkennung
+         ========================================================================== */
+      function countWinningLines(currentState) {
+        const lines = [];
+        const winningIndices = new Set();
+
+        for (const line of WIN_LINES) {
+          if (line.every((idx) => currentState[idx])) {
+            lines.push(line);
+            line.forEach((idx) => winningIndices.add(idx));
+          }
+        }
+        return { lines, winningIndices };
+      }
+
+      function getHitCount() {
+        let count = 0;
+        for (let i = 0; i < state.length; i++) {
+          if (i !== CENTER_INDEX && state[i]) count++;
+        }
+        return count;
+      }
+
+      function getBingoLabel(lineCount, hitCount) {
+        if (hitCount === 8) return "FULL HOUSE!";
+        switch (lineCount) {
+          case 1: return "BINGO!";
+          case 2: return "DOPPEL-BINGO!";
+          case 3: return "DREIFACH-BINGO!";
+          case 4: return "VIERFACH-BINGO!";
+          case 5: return "FÜNFFACH-BINGO!";
+          default: return lineCount > 5 ? `${lineCount}× BINGO!` : "";
+        }
+      }
+
+      /* ==========================================================================
+         UI-Rendering
+         ========================================================================== */
+      function buildGrid() {
+        gridEl.innerHTML = "";
+        tileButtons.length = 0;
+
+        CELLS.forEach((cell, index) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("role", "gridcell");
+
+          if (cell.isJoker) {
+            btn.className = "tile tile-joker marked";
+            btn.setAttribute("aria-pressed", "true");
+            btn.setAttribute("aria-label", "FREIFELD Joker (immer aktiv)");
+            btn.setAttribute("disabled", "disabled");
+            btn.innerHTML = `
+              <svg class="joker-star" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2l2.92 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 7.08-1.01L12 2z"/>
+              </svg>
+              <span class="joker-label">${cell.text}</span>
+              <span class="joker-sub">${cell.sub}</span>
+            `;
+          } else {
+            btn.className = "tile";
+            btn.setAttribute("aria-pressed", "false");
+            btn.setAttribute("aria-label", cell.text);
+            btn.innerHTML = `
+              <span class="check-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span class="tile-text">${cell.text}</span>
+            `;
+
+            btn.addEventListener("click", () => toggleTile(index));
+          }
+
+          tileButtons.push(btn);
+          gridEl.appendChild(btn);
+        });
+      }
+
+      function toggleTile(index) {
+        if (index === CENTER_INDEX) return;
+
+        state[index] = !state[index];
+        saveState();
+
+        // Kurze Pop-Animation auf dem geklickten Feld
+        const btn = tileButtons[index];
+        btn.classList.remove("pop");
+        void btn.offsetWidth; // Reflow für sauberen Neustart der Animation
+        btn.classList.add("pop");
+
+        updateUI(true);
+      }
+
+      function updateUI(allowConfetti) {
+        const hitCount = getHitCount();
+        const { lines, winningIndices } = countWinningLines(state);
+        const lineCount = lines.length;
+
+        // Felder aktualisieren
+        tileButtons.forEach((btn, index) => {
+          const isMarked = state[index];
+          btn.classList.toggle("marked", isMarked);
+          btn.classList.toggle("in-bingo", winningIndices.has(index));
+          btn.setAttribute("aria-pressed", isMarked ? "true" : "false");
+        });
+
+        // Header-Zähler & Fortschrittsbalken
+        hitCounterEl.textContent = `${hitCount} / 8 Treffer`;
+        progressFillEl.style.width = `${(hitCount / 8) * 100}%`;
+
+        // Bingo-Badge & Banner
+        if (lineCount > 0) {
+          const label = getBingoLabel(lineCount, hitCount);
+          bingoBadgeTextEl.textContent = lineCount === 1 ? "1 BINGO" : `${lineCount}× BINGO`;
+          bingoBadgeEl.classList.add("visible");
+
+          bingoBannerTextEl.textContent = label;
+          bingoBannerEl.classList.add("visible");
+        } else {
+          bingoBadgeEl.classList.remove("visible");
+          bingoBannerEl.classList.remove("visible");
+        }
+
+        // Konfetti NUR auslösen, wenn die Anzahl neuer Bingo-Linien steigt
+        if (allowConfetti && lineCount > lastBingoCount) {
+          fireConfetti();
+        }
+        lastBingoCount = lineCount;
+      }
+
+      /* ==========================================================================
+         WhatsApp-Text erstellen & kopieren (inkl. Fallback)
+         ========================================================================== */
+      function buildWhatsAppSummary() {
+        const hitCount = getHitCount();
+        const { lines } = countWinningLines(state);
+        const rows = [];
+
+        for (let r = 0; r < 3; r++) {
+          let rowStr = "";
+          for (let c = 0; c < 3; c++) {
+            const idx = r * 3 + c;
+            if (idx === CENTER_INDEX) {
+              rowStr += "⭐";
+            } else {
+              rowStr += state[idx] ? "🟦" : "⬜";
+            }
+          }
+          rows.push(rowStr);
+        }
+
+        let summary = `HUF-BINGO (${hitCount}/8)\n${rows.join("\n")}`;
+        if (lines.length > 0) {
+          summary += `\n${getBingoLabel(lines.length, hitCount)} 🎉`;
+        }
+        return summary;
+      }
+
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("visible");
+        }, 2200);
+      }
+
+      function fallbackExecCommand(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+
+        let success = false;
+        try {
+          success = document.execCommand("copy");
+        } catch (err) {
+          success = false;
+        }
+        document.body.removeChild(ta);
+        return success;
+      }
+
+      function openCopyModal(text) {
+        copyFallbackTextEl.value = text;
+        copyModalEl.classList.add("visible");
+        copyFallbackTextEl.focus();
+        copyFallbackTextEl.select();
+      }
+
+      async function handleCopy() {
+        const text = buildWhatsAppSummary();
+
+        // 1. Moderner Clipboard-API-Versuch
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("Für WhatsApp kopiert!");
+            return;
+          } catch (err) {
+            // Weiter zum Fallback
+          }
+        }
+
+        // 2. execCommand-Fallback
+        if (fallbackExecCommand(text)) {
+          showToast("Für WhatsApp kopiert!");
+          return;
+        }
+
+        // 3. Auswählbares Modal als letzter Fallback
+        openCopyModal(text);
+      }
+
+      btnCopy.addEventListener("click", handleCopy);
+      btnModalClose.addEventListener("click", () => {
+        copyModalEl.classList.remove("visible");
+      });
+      copyModalEl.addEventListener("click", (e) => {
+        if (e.target === copyModalEl) {
+          copyModalEl.classList.remove("visible");
+        }
+      });
+
+      /* ==========================================================================
+         Zweistufiges Zurücksetzen (ohne alert/confirm)
+         ========================================================================== */
+      function hideResetConfirm() {
+        clearTimeout(resetTimer);
+        resetConfirmRow.classList.remove("visible");
+        btnReset.style.display = "inline-flex";
+      }
+
+      btnReset.addEventListener("click", () => {
+        btnReset.style.display = "none";
+        resetConfirmRow.classList.add("visible");
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(hideResetConfirm, 4000);
+      });
+
+      btnResetNo.addEventListener("click", hideResetConfirm);
+
+      btnResetYes.addEventListener("click", () => {
+        state = createDefaultState();
+        saveState();
+        lastBingoCount = 0;
+        updateUI(false);
+        hideResetConfirm();
+        showToast("Karte zurückgesetzt");
+      });
+
+      /* ==========================================================================
+         Leichtgewichtiges Canvas-Konfetti (Blau, Weiß & Hellblau)
+         ========================================================================== */
+      const confettiCanvas = document.getElementById("confetti-canvas");
+      const ctx = confettiCanvas.getContext("2d");
+      let particles = [];
+      let confettiAnimId = null;
+
+      function resizeConfettiCanvas() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+
+      window.addEventListener("resize", resizeConfettiCanvas);
+
+      function fireConfetti() {
+        resizeConfettiCanvas();
+        const colors = ["#003B8E", "#0052B4", "#1E73E8", "#60A5FA", "#FFFFFF", "#FFD166"];
+        const originX = window.innerWidth / 2;
+        const originY = Math.min(window.innerHeight * 0.32, 240);
+
+        for (let i = 0; i < 90; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 8.5;
+          particles.push({
+            x: originX + (Math.random() - 0.5) * 40,
+            y: originY + (Math.random() - 0.5) * 20,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4,
+            w: 6 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * 360,
+            rotationSpeed: (Math.random() - 0.5) * 12,
+            gravity: 0.18 + Math.random() * 0.08,
+            life: 1,
+            decay: 0.008 + Math.random() * 0.01
+          });
+        }
+
+        if (!confettiAnimId) {
+          animateConfetti();
+        }
+      }
+
+      function animateConfetti() {
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.vx *= 0.99;
+          p.rotation += p.rotationSpeed;
+          p.life -= p.decay;
+
+          if (p.life <= 0 || p.y > confettiCanvas.height + 20) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+
+        if (particles.length > 0) {
+          confettiAnimId = window.requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          confettiAnimId = null;
+        }
+      }
+
+      /* ==========================================================================
+         Start
+         ========================================================================== */
+      buildGrid();
+      updateUI(false); // Kein Konfetti beim ersten Laden
+    })();
+  </script>
+</body>
+</html>
